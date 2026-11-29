@@ -166,6 +166,8 @@ class SesionViewModel(
                     }
                 }
                 is ResultadoAccionCorreo.YaVerificado -> {
+                    // Liberar cargando antes: la comprobación retorna si sigue true.
+                    _estado.update { it.copy(cargando = false) }
                     comprobarVerificacion()
                 }
                 is ResultadoAccionCorreo.Error -> {

@@ -6,6 +6,9 @@ import com.megamarket.cliente.viewmodel.DetalleProductoViewModel
 sealed class Ruta(val ruta: String) {
     data object Presentacion : Ruta("presentacion")
     data object Sesion : Ruta("sesion")
+    data object Registro : Ruta("registro")
+    data object VerificarCorreo : Ruta("verificar-correo")
+    data object RecuperarContrasena : Ruta("recuperar-contrasena")
     data object Inicio : Ruta("inicio")
     data object Catalogo : Ruta("catalogo")
     data object Ofertas : Ruta("ofertas")

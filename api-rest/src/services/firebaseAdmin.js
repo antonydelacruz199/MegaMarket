@@ -103,5 +103,6 @@ module.exports = {
   clasificarErrorFirebase,
   rutaCredenciales,
   obtenerProjectId,
-  PROVEEDORES_PERMITIDOS: Object.freeze(['google.com', 'github.com'])
+  // password = Firebase Email/Password (solo CLIENTE vía sesion.controller).
+  PROVEEDORES_PERMITIDOS: Object.freeze(['google.com', 'github.com', 'password'])
 };

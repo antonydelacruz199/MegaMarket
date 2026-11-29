@@ -34,7 +34,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +75,12 @@ private enum class AccionSocialPendiente {
 }
 
 @Composable
-fun PantallaSesion(viewModel: SesionViewModel) {
+fun PantallaSesion(
+    viewModel: SesionViewModel,
+    alCrearCuenta: () -> Unit = {},
+    alRecuperarContrasena: () -> Unit = {},
+    alIrAVerificacion: () -> Unit = {}
+) {
     val contexto = LocalContext.current
     val actividad = contexto as? Activity
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -83,6 +90,13 @@ fun PantallaSesion(viewModel: SesionViewModel) {
     var credencialesPendientes by remember { mutableStateOf<Pair<String, String>?>(null) }
     var socialPendiente by remember { mutableStateOf<AccionSocialPendiente?>(null) }
     val mensajeError = errorPermiso ?: estado.error
+
+    LaunchedEffect(estado.registroEnviado) {
+        if (estado.registroEnviado) {
+            viewModel.limpiarNavegacionRegistro()
+            alIrAVerificacion()
+        }
+    }
 
     val launcherPermiso = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -202,7 +216,7 @@ fun PantallaSesion(viewModel: SesionViewModel) {
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Usa tu usuario para empezar el pedido",
+                        text = "Usa tu usuario tradicional o tu correo Firebase",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = Espaciado.xs, bottom = Espaciado.lg)
@@ -277,6 +291,27 @@ fun PantallaSesion(viewModel: SesionViewModel) {
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
+                    }
+                    TextButton(
+                        onClick = alRecuperarContrasena,
+                        enabled = !estado.cargando,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.olvide_contrasena))
+                    }
+                    OutlinedButton(
+                        onClick = alCrearCuenta,
+                        enabled = !estado.cargando,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = MaterialTheme.shapes.small,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.crear_cuenta),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(Espaciado.lg))

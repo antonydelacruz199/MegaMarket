@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -30,6 +31,9 @@ android {
         // Emulador: 10.0.2.2 → loopback del host. Dispositivo físico: IP LAN en local.properties.
         val apiBaseUrl = props.getProperty("MEGAMARKET_API_BASE_URL", "http://10.0.2.2:8020/")
         buildConfigField("String", "MEGAMARKET_API_BASE_URL", "\"$apiBaseUrl\"")
+        // Client ID tipo Web de Firebase/Google Cloud (Credential Manager). No versionar secretos.
+        val googleWebClientId = props.getProperty("MEGAMARKET_GOOGLE_WEB_CLIENT_ID", "")
+        buildConfigField("String", "MEGAMARKET_GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildTypes {
@@ -96,6 +100,12 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+    implementation(libs.kotlinx.coroutines.play.services)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.tooling)

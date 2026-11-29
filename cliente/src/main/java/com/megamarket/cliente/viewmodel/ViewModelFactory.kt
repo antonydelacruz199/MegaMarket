@@ -14,7 +14,7 @@ class ViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
         val modelo: ViewModel = when {
             modelClass.isAssignableFrom(SesionViewModel::class.java) ->
-                SesionViewModel(container.sesionRepository)
+                SesionViewModel(container.sesionRepository, container.authSocialCliente)
             modelClass.isAssignableFrom(InicioViewModel::class.java) ->
                 InicioViewModel(container.catalogoRepository, container.mediosImagenRepository)
             modelClass.isAssignableFrom(CatalogoViewModel::class.java) ->

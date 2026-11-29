@@ -8,6 +8,10 @@ data class LoginRequest(
     val deviceName: String
 )
 
+data class LoginFirebaseRequest(
+    val idToken: String
+)
+
 data class LoginResponse(
     val accessToken: String,
     val tokenType: String,

@@ -51,13 +51,18 @@ class SesionLocalStore(contexto: Context) : SesionSincronizacion {
         get() = prefs.getBoolean(KEY_REMOTA_PREVIA, false)
         set(value) = prefs.edit().putBoolean(KEY_REMOTA_PREVIA, value).apply()
 
+    var autenticacionSocial: Boolean
+        get() = prefs.getBoolean(KEY_AUTH_SOCIAL, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTH_SOCIAL, value).apply()
+
     fun guardarSesionRemota(
         accessToken: String,
         usuarioRemotoId: String,
         usuario: String,
         rol: String,
         expiresAt: String?,
-        autenticadoEn: Long = System.currentTimeMillis()
+        autenticadoEn: Long = System.currentTimeMillis(),
+        autenticacionSocial: Boolean = false
     ) {
         prefs.edit()
             .putString("token_"+usuarioRemotoId, accessToken)
@@ -68,11 +73,16 @@ class SesionLocalStore(contexto: Context) : SesionSincronizacion {
             .putString(KEY_EXPIRES, expiresAt)
             .putLong(KEY_AUTH_EN, autenticadoEn)
             .putBoolean(KEY_REMOTA_PREVIA, true)
+            .putBoolean(KEY_AUTH_SOCIAL, autenticacionSocial)
             .apply()
     }
 
     fun limpiarToken() {
-        prefs.edit().remove(KEY_TOKEN).apply()
+        // Conserva token_<remoteId> y autenticacionRemotaPrevia para offline tradicional.
+        prefs.edit()
+            .remove(KEY_TOKEN)
+            .putBoolean(KEY_AUTH_SOCIAL, false)
+            .apply()
     }
 
     companion object {
@@ -84,5 +94,6 @@ class SesionLocalStore(contexto: Context) : SesionSincronizacion {
         private const val KEY_AUTH_EN = "autenticado_en"
         private const val KEY_EXPIRES = "expires_at"
         private const val KEY_REMOTA_PREVIA = "autenticacion_remota_previa"
+        private const val KEY_AUTH_SOCIAL = "autenticacion_social"
     }
 }

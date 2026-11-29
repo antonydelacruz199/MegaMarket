@@ -25,7 +25,10 @@ class ApiClient(
                 "Accept",
                 if (esImagen) "image/jpeg, image/png, image/webp, */*" else "application/json"
             )
-            val esLogin = ruta.endsWith("/api/auth/login") || ruta.endsWith("api/auth/login")
+            val esLogin = ruta.endsWith("/api/auth/login") ||
+                ruta.endsWith("api/auth/login") ||
+                ruta.endsWith("/api/auth/firebase") ||
+                ruta.endsWith("api/auth/firebase")
             if (!esLogin) {
                 val expected = original.header("X-Expected-User")
                 if (expected != null && expected != ownerProvider()) {

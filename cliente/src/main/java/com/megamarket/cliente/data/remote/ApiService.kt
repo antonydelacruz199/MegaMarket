@@ -18,6 +18,9 @@ interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest): Response<LoginResponse>
 
+    @POST("api/auth/firebase")
+    suspend fun loginFirebase(@Body body: LoginFirebaseRequest): Response<LoginResponse>
+
     @GET("api/categorias")
     suspend fun listarCategorias(@Header("X-Expected-User") owner: String? = null): Response<CategoriasResponse>
 

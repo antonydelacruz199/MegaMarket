@@ -17,10 +17,10 @@ class BilleteraRepositoryTest {
     @Test
     fun cargaSaldoYMovimientos() = runBlocking {
         val exito = repositorio(ApiPagosFake()).cargar() as ResultadoPagos.Exito
-        assertEquals(8_500L, exito.valor.cuenta.saldoCentimos)
-        assertEquals(10_000L, exito.valor.saldoInicialCentimos)
-        assertEquals(1, exito.valor.movimientos.size)
-        val mov = exito.valor.movimientos.single()
+        assertEquals(8_500L, exito.valor.billetera.cuenta.saldoCentimos)
+        assertEquals(10_000L, exito.valor.billetera.saldoInicialCentimos)
+        assertEquals(1, exito.valor.billetera.movimientos.size)
+        val mov = exito.valor.billetera.movimientos.single()
         assertEquals("COBRO_PEDIDO", mov.tipo)
         assertFalse(mov.esCredito)
         assertEquals(-1_500L, mov.montoConSigno)
@@ -35,7 +35,7 @@ class BilleteraRepositoryTest {
             original.copy(movimientos = original.movimientos!!.map { it.copy(sentido = "CREDITO") })
         )
         val exito = repositorio(api).listarMovimientos() as ResultadoPagos.Exito
-        val mov = exito.valor.movimientos.single()
+        val mov = exito.valor.billetera.movimientos.single()
         assertTrue(mov.esCredito)
         assertEquals(1_500L, mov.montoConSigno)
     }
@@ -49,11 +49,12 @@ class BilleteraRepositoryTest {
     }
 
     @Test
-    fun errorEnSaldoCortaLaCarga() = runBlocking {
-        val api = ApiPagosFake()
-        api.saldo = ApiPagosFake.errorHttp(403, """{"error":"Solo cliente o administrador","codigo":"PERMISO_DENEGADO"}""")
-        val error = repositorio(api).cargar() as ResultadoPagos.Error
-        assertEquals(TipoErrorSustitucion.PROHIBIDO, error.tipo)
-        assertEquals("PERMISO_DENEGADO", error.codigo)
+    fun sinSesionDevuelveError() = runBlocking {
+        val error = BilleteraRepository(
+            api = ApiPagosFake(),
+            usuarioRemotoId = { null },
+            io = Dispatchers.Unconfined
+        ).cargar() as ResultadoPagos.Error
+        assertEquals(TipoErrorSustitucion.SESION, error.tipo)
     }
 }

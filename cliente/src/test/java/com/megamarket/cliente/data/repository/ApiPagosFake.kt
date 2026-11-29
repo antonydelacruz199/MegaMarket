@@ -15,6 +15,7 @@ import com.megamarket.cliente.data.remote.GenerarQrRequest
 import com.megamarket.cliente.data.remote.GenerarQrResponse
 import com.megamarket.cliente.data.remote.ListaPedidosResponse
 import com.megamarket.cliente.data.remote.ListaSustitucionesResponse
+import com.megamarket.cliente.data.remote.LoginFirebaseRequest
 import com.megamarket.cliente.data.remote.LoginRequest
 import com.megamarket.cliente.data.remote.LoginResponse
 import com.megamarket.cliente.data.remote.MovimientoBilleteraDto
@@ -134,6 +135,7 @@ internal class ApiPagosFake : ApiService {
     override suspend fun reservarCarrito(id: String, body: ReservaRequest, owner: String): Response<ReservaResponse> =
         error("n/a")
     override suspend fun login(body: LoginRequest): Response<LoginResponse> = error("n/a")
+    override suspend fun loginFirebase(body: LoginFirebaseRequest): Response<LoginResponse> = error("n/a")
     override suspend fun listarCategorias(owner: String?): Response<CategoriasResponse> = error("n/a")
     override suspend fun listarProductos(owner: String?, page: Int?, limit: Int?, q: String?): Response<ProductosResponse> = error("n/a")
     override suspend fun listarFranjas(owner: String?) = error("n/a")

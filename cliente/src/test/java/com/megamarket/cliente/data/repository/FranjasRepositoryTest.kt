@@ -91,6 +91,7 @@ class FranjasRepositoryTest {
         override suspend fun reservarCarrito(id: String, body: ReservaRequest, owner: String): Response<ReservaResponse> =
             error("n/a")
         override suspend fun login(body: LoginRequest): Response<LoginResponse> = error("n/a")
+        override suspend fun loginFirebase(body: com.megamarket.cliente.data.remote.LoginFirebaseRequest): Response<LoginResponse> = error("n/a")
         override suspend fun listarCategorias(owner: String?): Response<CategoriasResponse> = error("n/a")
         override suspend fun listarProductos(owner: String?, page: Int?, limit: Int?, q: String?): Response<ProductosResponse> = error("n/a")
         override suspend fun listarFranjas(owner: String?): Response<ListaFranjasResponse> {

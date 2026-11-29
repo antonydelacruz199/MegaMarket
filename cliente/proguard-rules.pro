@@ -15,3 +15,9 @@
 -dontwarn okhttp3.**
 -dontwarn retrofit2.**
 -dontwarn com.google.gson.**
+
+# Firebase Auth / Credential Manager
+-keep class com.google.firebase.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn com.google.android.gms.**

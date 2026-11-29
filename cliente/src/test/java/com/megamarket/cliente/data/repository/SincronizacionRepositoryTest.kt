@@ -128,6 +128,9 @@ class SincronizacionRepositoryTest {
         override suspend fun login(body: LoginRequest): Response<LoginResponse> =
             throw IOException("sin red")
 
+        override suspend fun loginFirebase(body: com.megamarket.cliente.data.remote.LoginFirebaseRequest): Response<LoginResponse> =
+            throw IOException("sin red")
+
         override suspend fun listarCategorias(owner: String?): Response<CategoriasResponse> =
             throw IOException("sin red")
 

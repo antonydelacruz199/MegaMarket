@@ -2,6 +2,7 @@ package com.megamarket.cliente.di
 
 import android.content.Context
 import com.megamarket.cliente.BuildConfig
+import com.megamarket.cliente.data.auth.AuthSocialCliente
 import com.megamarket.cliente.data.connectivity.ObservadorConexion
 import com.megamarket.cliente.data.connectivity.EstadoConexion
 import com.megamarket.cliente.data.local.AppDatabase
@@ -74,12 +75,15 @@ class AppContainer(context: Context) {
         conectado = observadorConexion.observarConexion().map { it == EstadoConexion.CONECTADO }
     )
 
+    val authSocialCliente = AuthSocialCliente(appContext)
+
     val sesionRepository = SesionRepository(
         clienteDao = database.clienteDao(),
         sesionLocal = sesionLocal,
         api = apiService,
         catalogoRemoto = catalogoRemotoRepository,
         observadorConexion = observadorConexion,
+        authSocial = authSocialCliente,
         programarSincronizacion = { SincronizacionWorker.programarSincronizacionInmediata(appContext) }
     )
 

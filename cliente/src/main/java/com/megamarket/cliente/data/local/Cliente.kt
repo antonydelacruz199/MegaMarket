@@ -15,5 +15,6 @@ data class Cliente(
     @ColumnInfo(collate = ColumnInfo.NOCASE) val usuario: String,
     val correo: String,
     val remoteId: String? = null,
-    val claveHash: String
+    /** Null en cuentas sociales (Google/GitHub); no se inventan hashes. */
+    val claveHash: String? = null
 )

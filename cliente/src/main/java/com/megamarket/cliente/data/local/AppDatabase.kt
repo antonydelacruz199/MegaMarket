@@ -34,7 +34,7 @@ import java.util.UUID
         MovimientoInventario::class,
         SyncMetadata::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -74,6 +74,35 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `pedidos` ADD COLUMN `franja_fecha` TEXT")
                 db.execSQL("ALTER TABLE `pedidos` ADD COLUMN `franja_hora_inicio` TEXT")
                 db.execSQL("ALTER TABLE `pedidos` ADD COLUMN `franja_hora_fin` TEXT")
+            }
+        }
+
+        /**
+         * Cuentas sociales: claveHash nullable (sin inventar hashes para Google/GitHub).
+         */
+        val MIGRACION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `clientes_nuevo` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`nombre` TEXT NOT NULL, " +
+                        "`usuario` TEXT NOT NULL COLLATE NOCASE, " +
+                        "`correo` TEXT NOT NULL, " +
+                        "`remoteId` TEXT, " +
+                        "`claveHash` TEXT)"
+                )
+                db.execSQL(
+                    "INSERT INTO `clientes_nuevo` " +
+                        "(`id`, `nombre`, `usuario`, `correo`, `remoteId`, `claveHash`) " +
+                        "SELECT `id`, `nombre`, `usuario`, `correo`, `remoteId`, `claveHash` " +
+                        "FROM `clientes`"
+                )
+                db.execSQL("DROP TABLE `clientes`")
+                db.execSQL("ALTER TABLE `clientes_nuevo` RENAME TO `clientes`")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_clientes_usuario` " +
+                        "ON `clientes` (`usuario`)"
+                )
             }
         }
 
@@ -509,7 +538,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRACION_6_7,
                         MIGRACION_7_8,
                         MIGRACION_8_9,
-                        MIGRACION_9_10
+                        MIGRACION_9_10,
+                        MIGRACION_10_11
                     )
                     .fallbackToDestructiveMigrationFrom(true, 1)
                     .build()

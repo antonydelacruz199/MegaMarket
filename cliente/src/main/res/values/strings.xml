@@ -5,6 +5,9 @@
     <string name="usuario">Usuario</string>
     <string name="iniciar_sesion">Iniciar sesión</string>
     <string name="ingresando">Ingresando…</string>
+    <string name="o_continua_con">O continúa con</string>
+    <string name="continuar_con_google">Continuar con Google</string>
+    <string name="continuar_con_github">Continuar con GitHub</string>
     <string name="cerrar_sesion">Cerrar sesión</string>
     <string name="catalogo">Catálogo</string>
     <string name="catalogo_vacio_titulo">Catálogo vacío</string>

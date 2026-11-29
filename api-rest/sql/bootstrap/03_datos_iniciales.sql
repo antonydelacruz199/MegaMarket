@@ -1,0 +1,3 @@
+-- PLANTILLA DE ESTRUCTURA. NO EJECUTAR EN NEON.
+-- Reservado para semillas de desarrollo o demostración.
+-- No insertar usuarios, pedidos ni credenciales de prueba en producción.

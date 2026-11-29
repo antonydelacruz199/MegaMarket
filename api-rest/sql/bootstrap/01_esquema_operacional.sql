@@ -1,0 +1,3 @@
+-- PLANTILLA DE ESTRUCTURA. NO EJECUTAR EN NEON.
+-- Futuro script reproducible de creación del esquema operacional en una base vacía.
+-- Las migraciones existentes api-rest/sql/001..007 se conservan sin cambios.

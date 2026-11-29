@@ -1,0 +1,125 @@
+name: Migrar MegaMarket entre proyectos Neon
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmacion:
+        description: "Escribe MIGRAR_BD_SUPERMARKET para iniciar la copia"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-migracion-megamarket
+  cancel-in-progress: false
+
+jobs:
+  migrar:
+    name: Copiar bd_megamarket a bd_supermarket
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: postgres:18
+    env:
+      SOURCE_DATABASE_URL: ${{ secrets.NEON_SOURCE_DATABASE_URL }}
+      TARGET_DATABASE_URL: ${{ secrets.NEON_TARGET_DATABASE_URL }}
+      CONFIRMACION: ${{ inputs.confirmacion }}
+      PGCONNECT_TIMEOUT: "20"
+    steps:
+      - name: Verificar confirmacion, secretos y bases
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ "$CONFIRMACION" != 'MIGRAR_BD_SUPERMARKET' ]]; then
+            echo '::error::Confirmacion incorrecta; no se ha iniciado la migracion.'
+            exit 1
+          fi
+          if [[ -z "$SOURCE_DATABASE_URL" || -z "$TARGET_DATABASE_URL" ]]; then
+            echo '::error::Faltan los secretos NEON_SOURCE_DATABASE_URL o NEON_TARGET_DATABASE_URL.'
+            exit 1
+          fi
+          if [[ "$SOURCE_DATABASE_URL" == *-pooler* || "$TARGET_DATABASE_URL" == *-pooler* ]]; then
+            echo '::error::Se necesitan conexiones directas (sin -pooler) para dump/restore.'
+            exit 1
+          fi
+          origen=$(psql "$SOURCE_DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c 'SELECT current_database()')
+          destino=$(psql "$TARGET_DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c 'SELECT current_database()')
+          if [[ "$origen" != 'bd_megamarket' || "$destino" != 'bd_supermarket' ]]; then
+            echo "::error::Bases incorrectas: origen=$origen, destino=$destino."
+            exit 1
+          fi
+          objetos=$(psql "$TARGET_DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f');")
+          if [[ "$objetos" != '0' ]]; then
+            echo "::error::La base destino no esta vacia (objetos public: $objetos). No se sobreescribio nada."
+            exit 1
+          fi
+          echo 'Conexiones y destino vacio verificados.'
+          pg_dump --version
+          pg_restore --version
+
+      - name: Exportar origen y restaurar en destino (transaccion unica)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          dump_dir=$(mktemp -d)
+          trap 'rm -rf "$dump_dir"' EXIT
+          echo 'Exportando PostgreSQL de origen...'
+          pg_dump --dbname="$SOURCE_DATABASE_URL" --format=custom --no-owner --no-acl --file="$dump_dir/megamarket.dump"
+          pg_restore --list "$dump_dir/megamarket.dump" > "$dump_dir/objetos.txt"
+          echo 'Restaurando PostgreSQL en destino...'
+          pg_restore --dbname="$TARGET_DATABASE_URL" --no-owner --no-acl --single-transaction --exit-on-error --verbose "$dump_dir/megamarket.dump"
+          echo 'Restauracion completada. El origen no ha sido modificado.'
+
+      - name: Comparar todas las tablas y objetos de base de datos
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          trabajo=$(mktemp -d)
+          trap 'rm -rf "$trabajo"' EXIT
+          cat > "$trabajo/contar.sql" <<'SQL'
+          CREATE TEMP TABLE _recuento_megamarket (tabla text, filas bigint);
+          DO $block$
+          DECLARE t record; n bigint;
+          BEGIN
+            FOR t IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename LOOP
+              EXECUTE format('SELECT count(*) FROM %I.%I', t.schemaname, t.tablename) INTO n;
+              INSERT INTO _recuento_megamarket VALUES (t.schemaname || '.' || t.tablename, n);
+            END LOOP;
+          END
+          $block$;
+          SELECT tabla || '|' || filas FROM _recuento_megamarket ORDER BY tabla;
+          SQL
+          psql "$SOURCE_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -f "$trabajo/contar.sql" > "$trabajo/origen.txt"
+          psql "$TARGET_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -f "$trabajo/contar.sql" > "$trabajo/destino.txt"
+          echo 'Comparando registros de todas las tablas...'
+          if ! diff -u "$trabajo/origen.txt" "$trabajo/destino.txt"; then
+            echo '::error::Hay diferencias en el numero de registros.'
+            exit 1
+          fi
+          echo "Tablas verificadas: $(wc -l < "$trabajo/origen.txt")"
+          cat "$trabajo/destino.txt"
+          cat > "$trabajo/objetos.sql" <<'SQL'
+          SELECT 'funciones|' || count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
+          UNION ALL
+          SELECT 'triggers|' || count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal
+          UNION ALL
+          SELECT 'secuencias|' || count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S'
+          UNION ALL
+          SELECT 'indices|' || count(*) FROM pg_indexes WHERE schemaname='public'
+          UNION ALL
+          SELECT 'restricciones|' || count(*) FROM pg_constraint co JOIN pg_class c ON c.oid=co.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
+          UNION ALL
+          SELECT 'secuencia_valor:' || sequencename || '|' || COALESCE(last_value::text, 'NULL') FROM pg_sequences WHERE schemaname='public'
+          ORDER BY 1;
+          SQL
+          psql "$SOURCE_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -f "$trabajo/objetos.sql" > "$trabajo/objetos_origen.txt"
+          psql "$TARGET_DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -f "$trabajo/objetos.sql" > "$trabajo/objetos_destino.txt"
+          if ! diff -u "$trabajo/objetos_origen.txt" "$trabajo/objetos_destino.txt"; then
+            echo '::error::Hay diferencias en los objetos de esquema.'
+            exit 1
+          fi
+          echo 'Objetos de esquema verificados:'
+          cat "$trabajo/objetos_destino.txt"
+          echo '::notice::Migracion terminada y recuentos validados. Revisar las aplicaciones antes de cambiar DATABASE_URL.'

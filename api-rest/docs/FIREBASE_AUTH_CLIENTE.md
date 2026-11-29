@@ -1,27 +1,30 @@
 # Firebase Authentication — Cliente MegaMarket
 
-Autenticación social (Google y GitHub) exclusiva de la app Android **cliente** (`com.megamarket.cliente`).  
+Autenticación Firebase (Google, GitHub y correo/contraseña) exclusiva de la app Android **cliente** (`com.megamarket.cliente`).  
 La fuente de verdad de usuarios, roles y negocio sigue siendo **Neon PostgreSQL**.
 
 ## Arquitectura
 
 ```text
 Cliente Android
-  ├─ Credential Manager / OAuthProvider  → Firebase Authentication
+  ├─ Credential Manager / OAuthProvider / Email+Password → Firebase Authentication
+  ├─ (correo) createUser → sendEmailVerification → solo tras isEmailVerified
   ├─ Firebase ID Token
   └─ POST /api/auth/firebase
         ↓
 API REST (Node.js + Express)
   ├─ Firebase Admin SDK (verifyIdToken + checkRevoked)
+  ├─ Proveedores: google.com | github.com | password
   ├─ usuarios_firebase (firebase_uid → usuarios.id)
-  ├─ usuarios (rol CLIENTE, clave_hash nullable)
+  ├─ usuarios (rol CLIENTE, clave_hash NULL para Firebase)
   └─ JWT MegaMarket (igual que login tradicional)
         ↓
 Módulos protegidos (catálogo, carrito, pedidos, pagos, …)
 ```
 
 Regla clave: **un Firebase ID Token válido nunca autoriza por sí solo** los endpoints de negocio.  
-Solo el **JWT MegaMarket** emitido tras verificar Neon concede acceso.
+Solo el **JWT MegaMarket** emitido tras verificar Neon concede acceso.  
+Las contraseñas de Firebase **no** se guardan en Neon ni en Room.
 
 ## Google Sign-In
 
@@ -58,6 +61,23 @@ No se almacena en Android ni en el repositorio.
 
 Si GitHub no aporta un correo público/verificado, el **registro** de un cliente nuevo falla con un error explícito (`CORREO_NO_DISPONIBLE`). No se inventan correos.
 
+En el **primer acceso** se crea `usuarios` + `usuarios_firebase`. En accesos posteriores se reutiliza el mismo UUID Neon sin duplicar.
+
+El Client ID y Client Secret de GitHub viven **solo** en Firebase Console.
+
+## Correo y contraseña (Firebase Email/Password)
+
+1. En la pantalla de sesión, **Crear cuenta**.
+2. Formulario: nombre completo, correo, contraseña y confirmación.
+3. `FirebaseAuth.createUserWithEmailAndPassword()` + `updateProfile(displayName)` + `sendEmailVerification()`.
+4. Pantalla de confirmación: reenviar correo y **Ya verifiqué**.
+5. **No** se llama a `POST /api/auth/firebase` ni se crea fila en Neon hasta `email_verified === true`.
+6. Tras verificar: `getIdToken(true)` → `POST /api/auth/firebase` (proveedor `password`).
+7. Inicio de sesión: si el campo usuario parece un correo, se usa `signInWithEmailAndPassword()`; si no, login tradicional Neon.
+8. **Olvidé mi contraseña**: `sendPasswordResetEmail()` (Firebase).
+
+Códigos relevantes: `CORREO_NO_VERIFICADO` (password sin verificar), `CORREO_NO_DISPONIBLE`, `CUENTA_EXISTENTE_NO_VINCULADA` (sin auto-vínculo por correo).
+
 ## Firebase Admin SDK
 
 Servicio: `api-rest/src/services/firebaseAdmin.js`
@@ -85,11 +105,12 @@ Cuenta de servicio: `api-rest/secrets/firebase-admin.json` (gitignored vía `/se
 
 1. Validar presencia de `idToken`.
 2. Verificar con Firebase Admin (firma, proyecto, expiración, revocación).
-3. Comprobar proveedor `google.com` o `github.com`.
+3. Comprobar proveedor `google.com`, `github.com` o `password`.
 4. Buscar `usuarios_firebase` por `firebase_uid`.
 5. Si existe → cargar `usuarios` (no eliminado, rol `CLIENTE`).
-6. Si no existe → registro seguro (ver abajo) o error de vinculación.
+6. Si no existe → registro seguro solo con correo verificado (`email_verified`); `clave_hash = NULL`.
 7. Emitir JWT MegaMarket (mismo contrato que `POST /api/auth/login`).
+8. Roles ADMINISTRADOR / PICKER / REPARTIDOR → `403` / `ROL_NO_AUTORIZADO`.
 
 **Respuesta 200** (contrato existente)
 
@@ -201,14 +222,14 @@ cd api-rest
 npm test
 ```
 
-Incluye `test/firebase-auth.test.js` (token inválido/expirado/revocado, proveedor, registro, vinculación, `clave_hash` NULL, login tradicional).
+Incluye `test/firebase-auth.test.js` (token inválido/expirado/revocado, proveedores, correo verificado/no verificado, GitHub nuevo/reuso/sin correo, vinculación, `clave_hash` NULL, login tradicional).
 
 ```powershell
 .\gradlew.bat :cliente:assembleDebug
 .\gradlew.bat :cliente:testDebugUnitTest
 ```
 
-OAuth real Google/GitHub: prueba manual en emulador/dispositivo con Play Services y cuentas configuradas.
+OAuth real Google/GitHub, verificación de correo y restablecimiento: prueba manual en emulador/dispositivo con Play Services y plantillas de correo Firebase habilitadas.
 
 ## Render (futuro)
 

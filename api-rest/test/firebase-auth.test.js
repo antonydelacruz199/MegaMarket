@@ -313,6 +313,10 @@ describe('Firebase auth — sesion.controller', () => {
     assert.equal(res.code, 200);
     assert.equal(res.body.usuario.rol, 'CLIENTE');
     assert.equal(res.body.usuario.correo, 'correo@example.com');
+    const fila = db.prepare(
+      'SELECT clave_hash FROM usuarios WHERE correo = ?'
+    ).get('correo@example.com');
+    assert.equal(fila.clave_hash, null);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios_firebase').get().n, 1);
     db.close();
   });
@@ -356,6 +360,51 @@ describe('Firebase auth — sesion.controller', () => {
     await ctrl.loginFirebase({ body: { idToken: 'sin-verificar' } }, res);
     assert.equal(res.code, 403);
     assert.equal(res.body.codigo, 'CORREO_NO_VERIFICADO');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios').get().n, 0);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios_firebase').get().n, 0);
+    db.close();
+  });
+
+  test('GitHub registra cliente nuevo y en segundo acceso no duplica', async () => {
+    const db = crearDb();
+    const ctrl = cargarControlador(adaptadorPool(db), {
+      verificarIdToken: async () => decodedBase({
+        uid: UID_B,
+        email: 'github@example.com',
+        name: 'GitHub User',
+        firebase: { sign_in_provider: 'github.com' }
+      }),
+      clasificarErrorFirebase: () => null,
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
+    });
+    const primero = resFake();
+    await ctrl.loginFirebase({ body: { idToken: 'gh-1' } }, primero);
+    assert.equal(primero.code, 200);
+    const segundo = resFake();
+    await ctrl.loginFirebase({ body: { idToken: 'gh-2' } }, segundo);
+    assert.equal(segundo.code, 200);
+    assert.equal(primero.body.usuario.id, segundo.body.usuario.id);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios').get().n, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios_firebase').get().n, 1);
+    db.close();
+  });
+
+  test('GitHub sin correo verificado no crea cuenta en Neon', async () => {
+    const db = crearDb();
+    const ctrl = cargarControlador(adaptadorPool(db), {
+      verificarIdToken: async () => decodedBase({
+        uid: 'firebase-uid-github-sin-mail',
+        email: '',
+        email_verified: false,
+        firebase: { sign_in_provider: 'github.com' }
+      }),
+      clasificarErrorFirebase: () => null,
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
+    });
+    const res = resFake();
+    await ctrl.loginFirebase({ body: { idToken: 'gh-sin-mail' } }, res);
+    assert.equal(res.code, 400);
+    assert.equal(res.body.codigo, 'CORREO_NO_DISPONIBLE');
     assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios').get().n, 0);
     db.close();
   });

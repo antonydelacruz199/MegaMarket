@@ -5,6 +5,17 @@
     <string name="usuario">Usuario</string>
     <string name="iniciar_sesion">Iniciar sesión</string>
     <string name="ingresando">Ingresando…</string>
+    <string name="crear_cuenta">Crear cuenta</string>
+    <string name="nombre_completo">Nombre completo</string>
+    <string name="correo_electronico">Correo electrónico</string>
+    <string name="confirmar_contrasena">Confirmar contraseña</string>
+    <string name="registrarme">Registrarme</string>
+    <string name="olvide_contrasena">Olvidé mi contraseña</string>
+    <string name="enviar_restablecimiento">Enviar enlace</string>
+    <string name="verificar_correo_titulo">Verifica tu correo</string>
+    <string name="reenviar_verificacion">Reenviar correo</string>
+    <string name="ya_verifique">Ya verifiqué mi correo</string>
+    <string name="volver_inicio_sesion">Volver al inicio de sesión</string>
     <string name="o_continua_con">O continúa con</string>
     <string name="continuar_con_google">Continuar con Google</string>
     <string name="continuar_con_github">Continuar con GitHub</string>

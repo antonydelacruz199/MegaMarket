@@ -118,11 +118,17 @@ async function buscarUsuarioPorFirebaseUid(firebaseUid, clienteDb = pool) {
 async function registrarClienteFirebase(decoded, firebaseUid) {
   const correo = correoVerificadoFirebase(decoded);
   if (!correo) {
+    const proveedor = proveedorFirebase(decoded);
+    const sinCorreo = !String(decoded?.email || '').trim();
     const error = new Error(
-      'Se requiere un correo verificado del proveedor para registrar la cuenta'
+      sinCorreo
+        ? 'Se requiere un correo verificado del proveedor para registrar la cuenta'
+        : 'Debes verificar tu correo electrónico antes de activar la cuenta MegaMarket'
     );
     error.status = 400;
-    error.codigo = 'CORREO_NO_DISPONIBLE';
+    error.codigo = sinCorreo || proveedor !== 'password'
+      ? 'CORREO_NO_DISPONIBLE'
+      : 'CORREO_NO_VERIFICADO';
     throw error;
   }
 
@@ -148,7 +154,7 @@ async function registrarClienteFirebase(decoded, firebaseUid) {
     if (porCorreo.rows[0]) {
       await cliente.query('ROLLBACK');
       const error = new Error(
-        'Ya existe una cuenta MegaMarket con este correo. Inicia sesión con usuario y contraseña y vincula Google o GitHub desde tu perfil.'
+        'Ya existe una cuenta MegaMarket con este correo. Inicia sesión con tu usuario y contraseña tradicionales; no se vinculan cuentas automáticamente por correo.'
       );
       error.status = 409;
       error.codigo = 'CUENTA_EXISTENTE_NO_VINCULADA';
@@ -205,7 +211,9 @@ async function resolverUsuarioDesdeFirebase(decoded) {
 
   const proveedor = proveedorFirebase(decoded);
   if (!PROVEEDORES_PERMITIDOS.includes(proveedor)) {
-    const error = new Error('Proveedor de autenticación no permitido');
+    const error = new Error(
+      'Solo se permite iniciar sesión con Google, GitHub o correo verificado'
+    );
     error.status = 403;
     error.codigo = 'PROVEEDOR_NO_PERMITIDO';
     throw error;
@@ -361,7 +369,7 @@ async function vincularFirebase(req, res) {
     const proveedor = proveedorFirebase(decoded);
     if (!PROVEEDORES_PERMITIDOS.includes(proveedor)) {
       return res.status(403).json({
-        error: 'Proveedor de autenticación no permitido',
+        error: 'Solo se permite vincular Google, GitHub o correo Firebase',
         codigo: 'PROVEEDOR_NO_PERMITIDO'
       });
     }

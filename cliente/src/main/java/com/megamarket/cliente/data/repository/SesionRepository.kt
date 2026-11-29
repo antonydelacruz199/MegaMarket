@@ -113,7 +113,7 @@ class SesionRepository(
             }
             if (!observadorConexion.hayInternet()) {
                 return@withContext ResultadoInicioSesion.Error(
-                    "Se requiere conexión a Internet para continuar con Google o GitHub."
+                    "Se requiere conexión a Internet para continuar con Firebase."
                 )
             }
 
@@ -136,11 +136,11 @@ class SesionRepository(
                     }
                     400 -> ResultadoInicioSesion.Error(
                         mensajeErrorApi(respuesta.errorBody()?.string())
-                            ?: "No se pudo completar el registro social."
+                            ?: "No se pudo completar el registro. Verifica tu correo e inténtalo de nuevo."
                     )
                     401 -> ResultadoInicioSesion.Error(
                         mensajeErrorApi(respuesta.errorBody()?.string())
-                            ?: "La autenticación social no es válida."
+                            ?: "La autenticación de Firebase no es válida."
                     )
                     403 -> ResultadoInicioSesion.Error(
                         mensajeErrorApi(respuesta.errorBody()?.string())
@@ -148,7 +148,7 @@ class SesionRepository(
                     )
                     409 -> ResultadoInicioSesion.Error(
                         mensajeErrorApi(respuesta.errorBody()?.string())
-                            ?: "Ya existe una cuenta con este correo. Inicia sesión con usuario y contraseña para vincularla."
+                            ?: "Ya existe una cuenta MegaMarket con este correo. Inicia sesión con tu usuario tradicional; no se vinculan cuentas automáticamente."
                     )
                     404 -> ResultadoInicioSesion.Error(
                         "No se encontró la API de MegaMarket (HTTP 404)."
@@ -164,13 +164,13 @@ class SesionRepository(
                 Log.w(TAG, "Login Firebase red: ${error.javaClass.simpleName}")
                 ResultadoInicioSesion.Error(
                     if (error is UnknownHostException) {
-                        "Se requiere conexión a Internet para continuar con Google o GitHub."
+                        "Se requiere conexión a Internet para continuar con Firebase."
                     } else {
                         "No se pudo conectar con el servidor de MegaMarket."
                     }
                 )
             } catch (_: Exception) {
-                ResultadoInicioSesion.Error("No se pudo iniciar sesión con el proveedor social.")
+                ResultadoInicioSesion.Error("No se pudo iniciar sesión con Firebase.")
             }
         }
 
@@ -255,7 +255,7 @@ class SesionRepository(
         if (hash.isNullOrBlank()) {
             // Perfil social: no hay contraseña local ni se simula Firebase offline.
             return ResultadoInicioSesion.Error(
-                "Esta cuenta usa Google o GitHub. Se requiere conexión a Internet."
+                "Esta cuenta usa Firebase (Google, GitHub o correo). Se requiere conexión a Internet."
             )
         }
         if (!ClaveAcceso.coincide(clave, hash)) {

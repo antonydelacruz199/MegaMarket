@@ -26,7 +26,10 @@ import com.megamarket.cliente.ui.screens.pagos.PantallaPagoQr
 import com.megamarket.cliente.ui.screens.perfil.PantallaPerfil
 import com.megamarket.cliente.ui.screens.presentacion.PantallaPresentacion
 import com.megamarket.cliente.ui.screens.producto.PantallaDetalleProducto
+import com.megamarket.cliente.ui.screens.sesion.PantallaRecuperarContrasena
+import com.megamarket.cliente.ui.screens.sesion.PantallaRegistro
 import com.megamarket.cliente.ui.screens.sesion.PantallaSesion
+import com.megamarket.cliente.ui.screens.sesion.PantallaVerificarCorreo
 import com.megamarket.cliente.ui.screens.pedidos.PantallaDetallePedido
 import com.megamarket.cliente.ui.screens.pedidos.PantallaMisPedidos
 import com.megamarket.cliente.ui.screens.sustituciones.PantallaDetalleSustitucion
@@ -74,9 +77,8 @@ fun NavegacionCliente(
         }
 
         composable(Ruta.Sesion.ruta) {
-            val viewModel: SesionViewModel = viewModel(factory = fabrica)
-            LaunchedEffect(viewModel.estado) {
-                viewModel.estado.collect { estado ->
+            LaunchedEffect(sesionViewModel.estado) {
+                sesionViewModel.estado.collect { estado ->
                     if (estado.usuario != null) {
                         controlador.navigate(Ruta.Inicio.ruta) {
                             popUpTo(Ruta.Sesion.ruta) { inclusive = true }
@@ -84,7 +86,66 @@ fun NavegacionCliente(
                     }
                 }
             }
-            PantallaSesion(viewModel)
+            PantallaSesion(
+                viewModel = sesionViewModel,
+                alCrearCuenta = { controlador.navigate(Ruta.Registro.ruta) },
+                alRecuperarContrasena = { controlador.navigate(Ruta.RecuperarContrasena.ruta) },
+                alIrAVerificacion = {
+                    controlador.navigate(Ruta.VerificarCorreo.ruta) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(Ruta.Registro.ruta) {
+            LaunchedEffect(sesionViewModel.estado) {
+                sesionViewModel.estado.collect { estado ->
+                    if (estado.usuario != null) {
+                        controlador.navigate(Ruta.Inicio.ruta) {
+                            popUpTo(Ruta.Sesion.ruta) { inclusive = true }
+                        }
+                    }
+                }
+            }
+            PantallaRegistro(
+                viewModel = sesionViewModel,
+                alVolver = { controlador.popBackStack() },
+                alIrAVerificacion = {
+                    controlador.navigate(Ruta.VerificarCorreo.ruta) {
+                        popUpTo(Ruta.Registro.ruta) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(Ruta.VerificarCorreo.ruta) {
+            LaunchedEffect(sesionViewModel.estado) {
+                sesionViewModel.estado.collect { estado ->
+                    if (estado.usuario != null) {
+                        controlador.navigate(Ruta.Inicio.ruta) {
+                            popUpTo(Ruta.Sesion.ruta) { inclusive = true }
+                        }
+                    }
+                }
+            }
+            PantallaVerificarCorreo(
+                viewModel = sesionViewModel,
+                alVolver = {
+                    controlador.navigate(Ruta.Sesion.ruta) {
+                        popUpTo(Ruta.Sesion.ruta) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(Ruta.RecuperarContrasena.ruta) {
+            PantallaRecuperarContrasena(
+                viewModel = sesionViewModel,
+                alVolver = { controlador.popBackStack() }
+            )
         }
 
         composable(Ruta.Inicio.ruta) {

@@ -309,8 +309,16 @@ async function obtenerEntrega(req, res) {
     }
 
     // Nunca URL pública permanente: proxy autenticado o firmada de corta vida.
-    if (String(req.query.download || '') === '1' || getStorage().name === 'memory') {
+    // Android y clientes con JWT usan ?download=1. memory/disk no exponen HTTP directo.
+    const modo = getStorage().name;
+    if (String(req.query.download || '') === '1' || modo === 'memory' || modo === 'disk') {
       const obj = await storage.obtener(clave);
+      if (!obj) {
+        return res.status(404).json({
+          error: 'Archivo remoto no encontrado',
+          codigo: 'OBJETO_NO_ENCONTRADO'
+        });
+      }
       res.setHeader('Content-Type', obj.contentType);
       res.setHeader('Cache-Control', 'private, no-store');
       return res.status(200).send(obj.buffer);
@@ -321,6 +329,7 @@ async function obtenerEntrega(req, res) {
       fotoReferencia: clave,
       url: firmada.url,
       expiraEn: firmada.expiraEn,
+      proxy: Boolean(firmada.proxy),
       privado: true
     });
   } catch (error) {

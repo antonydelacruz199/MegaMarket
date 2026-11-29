@@ -16,24 +16,35 @@ const port = Number(process.env.PORT) || 8000;
 app.use(express.json());
 
 app.get('/api/health', async (_req, res) => {
+  const mediaStorage = String(process.env.MEDIA_STORAGE || 'memory').trim().toLowerCase();
   if (!process.env.DATABASE_URL || !String(process.env.DATABASE_URL).trim()) {
     return res.status(500).json({
       ok: false,
-      database: 'missing_DATABASE_URL'
+      database: 'missing_DATABASE_URL',
+      mediaStorage
     });
   }
 
   try {
     await pool.query('SELECT 1');
+    let media = mediaStorage;
+    try {
+      const { getStorage } = require('./storage');
+      media = getStorage().name || mediaStorage;
+    } catch (_error) {
+      media = 'misconfigured';
+    }
     return res.status(200).json({
       ok: true,
-      database: 'connected'
+      database: 'connected',
+      mediaStorage: media
     });
   } catch (error) {
     console.error('Health check falló:', textoError(error));
     return res.status(500).json({
       ok: false,
-      database: 'disconnected'
+      database: 'disconnected',
+      mediaStorage
     });
   }
 });

@@ -18,66 +18,68 @@ Validaciones vigentes: MIME real, extensión, tamaño, JWT/rol, pertenencia de c
 | `MEDIA_STORAGE` | Adaptador | Uso |
 |---|---|---|
 | `memory` (omisión) | `memoryStorage` | Pruebas automatizadas de endpoints. No sobrevive a un reinicio. |
-| `disk` | `diskStorage` | Disco local. Sobrevive al reinicio del proceso en la misma máquina. |
+| `disk` | `diskStorage` | Disco local. Respaldo / migración de archivos antiguos. |
+| `neon` | `neonStorage` | **Operativo.** Neon Object Storage (S3-compatible). |
 
-`MEDIA_ROOT` es obligatorio con `disk`. Puede ser absoluta o relativa a `api-rest/` (ejemplo Windows: `data/media`). Neon sigue guardando solo `productos.imagen_key` y `entregas.foto_referencia`.
+### Neon Object Storage (`MEDIA_STORAGE=neon`)
 
-La subida escribe un temporal en la misma carpeta, hace `fsync` y publica el archivo con enlace duro o `rename`. Si la escritura falla, se borra solo el temporal. `subir()` no elimina la imagen anterior: el `UPDATE` de Neon confirma la clave nueva y la foto previa permanece.
+Variables (ver `.env.example`):
 
-No hay `express.static` sobre `MEDIA_ROOT`. Las fotos de entrega se leen por GET autenticado (`?download=1` devuelve bytes; sin ese parámetro la URL es `disk://`, no una ruta del disco).
+- `AWS_ENDPOINT_URL_S3` — endpoint del branch (Neon Console / `neon env pull`)
+- `AWS_REGION` — p. ej. `us-east-2`
+- `AWS_ACCESS_KEY_ID` — `token_id` de la credencial con `storage:read` + `storage:write`
+- `AWS_SECRET_ACCESS_KEY` — `s3_secret_access_key`
+- `MEDIA_BUCKET_PRODUCTOS` — bucket privado (p. ej. `productos`)
+- `MEDIA_BUCKET_ENTREGAS` — bucket privado (p. ej. `entregas`)
 
-## Directorio persistente del servidor
+El cliente S3 usa `forcePathStyle: true` y `requestChecksumCalculation: 'WHEN_REQUIRED'` (requisito Neon / AWS SDK).
 
-### Idea
+Claves lógicas en PostgreSQL (sin cambiar):
 
-- Ruta base configurable, p. ej. `MEDIA_ROOT=/var/lib/megamarket/media`.
-- Objetos en disco con las mismas claves: `productos/{id}/{uuid}.ext`, `entregas/{id}/{uuid}.ext`.
-- La API sigue siendo el único punto de lectura/escritura (sin exponer el filesystem por HTTP estático público).
-- Neon solo guarda la clave; nunca bytes.
+- `productos/{productoId}/{uuid}.ext`
+- `entregas/{pedidoId}/{uuid}.ext`
 
-### Persistencia
+En S3 el object key es el resto tras el prefijo (`{id}/{uuid}.ext`) dentro del bucket correspondiente. Android sigue usando `GET ...?download=1` con JWT; no recibe credenciales S3.
 
-| Aspecto | Evaluación |
-|---|---|
-| Reinicio del proceso | OK si el volumen/disco es persistente |
-| Varias instancias API | Requiere disco compartido (NFS/SMB) o un solo nodo de escritura |
-| Backups | Incluir `MEDIA_ROOT` junto con políticas de Neon |
-| Contenedores | Montar volumen nombrado o bind mount; no usar capa efímera del contenedor |
+### Disco local (`MEDIA_STORAGE=disk`)
 
-### Seguridad
+`MEDIA_ROOT` es obligatorio. Puede ser absoluta o relativa a `api-rest/`. Neon PostgreSQL sigue guardando solo las claves.
 
-| Riesgo | Mitigación |
-|---|---|
-| Path traversal (`../`) | Resolver path bajo `MEDIA_ROOT` y rechazar escapes |
-| Lectura pública de entregas | Solo GET autenticado con autorización; no `express.static` sobre entregas |
-| Productos | Proxy autenticado (`?download=1`). `MEDIA_ROOT` no se publica |
-| Cuota/DoS | `MEDIA_MAX_BYTES`, límites multer, cuotas por disco |
-| Permisos OS | Usuario del proceso con escritura solo en `MEDIA_ROOT` |
+La subida escribe un temporal, hace `fsync` y publica con enlace duro o `rename`. `subir()` no elimina la imagen anterior.
 
-### Viabilidad de despliegue
+No hay `express.static` sobre `MEDIA_ROOT`.
 
-- **VPS / VM única:** alta (simple, barato, alineado a un API Node).
-- **Neon + API en PaaS sin disco (p. ej. algunos serverless):** baja → hace falta volumen o object storage no-Firebase.
-- **Docker Compose académico:** alta con volumen `./data/media`.
-- **Kubernetes:** media (PVC ReadWriteMany o un réplica).
+## Crear buckets (si aún no existen)
 
-### Comprobar persistencia local
+En el proyecto/branch con Object Storage habilitado:
 
-1. En `api-rest/.env`: `MEDIA_STORAGE=disk` y `MEDIA_ROOT=data/media`.
-2. Arrancar con `npm run dev` y confirmar el log `Almacén de medios: disk`.
-3. Subir una imagen con `POST /api/medios/productos/:productoId` (administrador).
-4. Detener el proceso. El archivo sigue en `api-rest/data/media/productos/{productoId}/{uuid}.jpg` (o `.png` / `.webp`).
-5. Volver a arrancar y pedir `GET /api/medios/productos/:productoId?download=1`.
+```bash
+neon buckets create productos
+neon buckets create entregas
+```
 
-Las fotos de entrega quedan en `data/media/entregas/{pedidoId}/{uuid}.ext` y solo se descargan con JWT y rol autorizado. Esa carpeta no se versiona.
+O desde Neon Console → Object storage → New bucket, acceso `private`.
 
-### Hecho en esta fase
+No hace falta recrearlos si ya existen en `supermarket-storage` / `production`.
 
-1. Topología asumida: un proceso Node en Windows, un disco local.
-2. `diskStorage` con la misma interfaz que `memoryStorage` (`subir`, `existe`, `obtener`, `urlFirmada`).
-3. La imagen anterior no se borra al reemplazar.
-4. Pruebas de path traversal, errores de disco, reinicio y PostgreSQL de laboratorio.
+## Migrar fotos locales a Neon
 
-## Pendiente Android
+Desde `api-rest/`, con `MEDIA_STORAGE`/AWS_* ya configurados:
 
-Sin cambios en las aplicaciones. La integración posterior sigue en MVVM contra `/api/medios`, sin SDKs de Firebase.
+```bash
+npm run migrar:medios:dry
+npm run migrar:medios
+```
+
+- No borra `data/media`
+- No sobrescribe objetos existentes
+- Solo sube archivos cuya clave coincida con una referencia vigente en PostgreSQL
+- Escribe un JSON de reporte en `data/migracion-medios-*.json`
+
+## Persistencia y Android
+
+Las apps (`app`, `cliente`, `picker`) construyen `api/medios/productos/{id}?download=1` y descargan con el `OkHttpClient` autenticado (Coil). La clave de caché es `imagen_key`, no una URL firmada. Tras reinstalar o cambiar de dispositivo, basta con JWT + API.
+
+## Health
+
+`GET /api/health` reporta `database` y `mediaStorage` (nombre del adaptador activo) sin exponer credenciales.

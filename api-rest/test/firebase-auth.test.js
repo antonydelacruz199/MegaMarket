@@ -185,7 +185,7 @@ describe('Firebase auth — sesion.controller', () => {
         throw new Error('no debería llamarse');
       },
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: {} }, res);
@@ -207,7 +207,7 @@ describe('Firebase auth — sesion.controller', () => {
         error: 'Token de Firebase inválido',
         codigo: 'FIREBASE_TOKEN_INVALIDO'
       }),
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'x' } }, res);
@@ -229,7 +229,7 @@ describe('Firebase auth — sesion.controller', () => {
         error: 'Token de Firebase expirado',
         codigo: 'FIREBASE_TOKEN_EXPIRADO'
       }),
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'exp' } }, res);
@@ -251,7 +251,7 @@ describe('Firebase auth — sesion.controller', () => {
         error: 'Token de Firebase revocado',
         codigo: 'FIREBASE_TOKEN_REVOCADO'
       }),
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'rev' } }, res);
@@ -273,7 +273,7 @@ describe('Firebase auth — sesion.controller', () => {
         error: 'Token de Firebase inválido',
         codigo: 'FIREBASE_TOKEN_INVALIDO'
       }),
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'otro' } }, res);
@@ -285,10 +285,10 @@ describe('Firebase auth — sesion.controller', () => {
     const db = crearDb();
     const ctrl = cargarControlador(adaptadorPool(db), {
       verificarIdToken: async () => decodedBase({
-        firebase: { sign_in_provider: 'password' }
+        firebase: { sign_in_provider: 'anonymous' }
       }),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'ok' } }, res);
@@ -297,12 +297,75 @@ describe('Firebase auth — sesion.controller', () => {
     db.close();
   });
 
+
+  test('registra cliente nuevo por correo/password verificado', async () => {
+    const db = crearDb();
+    const ctrl = cargarControlador(adaptadorPool(db), {
+      verificarIdToken: async () => decodedBase({
+        firebase: { sign_in_provider: 'password' },
+        email: 'correo@example.com'
+      }),
+      clasificarErrorFirebase: () => null,
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
+    });
+    const res = resFake();
+    await ctrl.loginFirebase({ body: { idToken: 'token-correo' } }, res);
+    assert.equal(res.code, 200);
+    assert.equal(res.body.usuario.rol, 'CLIENTE');
+    assert.equal(res.body.usuario.correo, 'correo@example.com');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios_firebase').get().n, 1);
+    db.close();
+  });
+
+  test('impide iniciar sesión con correo no verificado incluso con UID ya vinculado', async () => {
+    const db = crearDb();
+    db.prepare(`INSERT INTO usuarios
+      (id, nombre, usuario, correo, clave_hash, rol, version)
+      VALUES (?, 'Prueba', 'prueba', 'prueba@example.com', NULL, 'CLIENTE', 1)`
+    ).run(USER_A);
+    db.prepare('INSERT INTO usuarios_firebase (firebase_uid, usuario_id) VALUES (?, ?)')
+      .run(UID_A, USER_A);
+    const ctrl = cargarControlador(adaptadorPool(db), {
+      verificarIdToken: async () => decodedBase({
+        email: 'prueba@example.com',
+        email_verified: false,
+        firebase: { sign_in_provider: 'password' }
+      }),
+      clasificarErrorFirebase: () => null,
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
+    });
+    const res = resFake();
+    await ctrl.loginFirebase({ body: { idToken: 'no-verificado' } }, res);
+    assert.equal(res.code, 403);
+    assert.equal(res.body.codigo, 'CORREO_NO_VERIFICADO');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios').get().n, 1);
+    db.close();
+  });
+
+  test('impide alta Neon con correo/password no verificado', async () => {
+    const db = crearDb();
+    const ctrl = cargarControlador(adaptadorPool(db), {
+      verificarIdToken: async () => decodedBase({
+        email_verified: false,
+        firebase: { sign_in_provider: 'password' }
+      }),
+      clasificarErrorFirebase: () => null,
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
+    });
+    const res = resFake();
+    await ctrl.loginFirebase({ body: { idToken: 'sin-verificar' } }, res);
+    assert.equal(res.code, 403);
+    assert.equal(res.body.codigo, 'CORREO_NO_VERIFICADO');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios').get().n, 0);
+    db.close();
+  });
+
   test('registra cliente nuevo con Google y emite JWT MegaMarket', async () => {
     const db = crearDb();
     const ctrl = cargarControlador(adaptadorPool(db), {
       verificarIdToken: async () => decodedBase(),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'token-nuevo' } }, res);
@@ -336,7 +399,7 @@ describe('Firebase auth — sesion.controller', () => {
         name: 'Ana'
       }),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'token-ana' } }, res);
@@ -364,7 +427,7 @@ describe('Firebase auth — sesion.controller', () => {
         firebase: { sign_in_provider: 'github.com' }
       }),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'token-luis' } }, res);
@@ -380,7 +443,7 @@ describe('Firebase auth — sesion.controller', () => {
     const ctrl = cargarControlador(adaptadorPool(db), {
       verificarIdToken: async () => decodedBase(),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const r1 = resFake();
     const r2 = resFake();
@@ -407,7 +470,7 @@ describe('Firebase auth — sesion.controller', () => {
     const ctrl = cargarControlador(adaptadorPool(db), {
       verificarIdToken: async () => decodedBase({ email: 'admin@example.com' }),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'admin' } }, res);
@@ -429,7 +492,7 @@ describe('Firebase auth — sesion.controller', () => {
     const ctrl = cargarControlador(adaptadorPool(db), {
       verificarIdToken: async () => decodedBase({ email: 'baja@example.com' }),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.loginFirebase({ body: { idToken: 'baja' } }, res);
@@ -448,7 +511,7 @@ describe('Firebase auth — sesion.controller', () => {
     const ctrl = cargarControlador(adaptadorPool(db), {
       verificarIdToken: async () => decodedBase(),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.login({ body: { usuario: 'social_user', clave: 'cualquiera' } }, res);
@@ -468,7 +531,7 @@ describe('Firebase auth — sesion.controller', () => {
     const ctrl = cargarControlador(adaptadorPool(db), {
       verificarIdToken: async () => decodedBase(),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.login({ body: { usuario: 'trad_user', clave: 'clave123' } }, res);
@@ -493,7 +556,7 @@ describe('Firebase auth — sesion.controller', () => {
         firebase: { sign_in_provider: 'github.com' }
       }),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     const res = resFake();
     await ctrl.vincularFirebase(
@@ -512,7 +575,7 @@ describe('Firebase auth — sesion.controller', () => {
     const ctrl = cargarControlador(adaptadorPool(db), {
       verificarIdToken: async () => decodedBase(),
       clasificarErrorFirebase: () => null,
-      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com']
+      PROVEEDORES_PERMITIDOS: ['google.com', 'github.com', 'password']
     });
     assert.equal(ctrl.correoVerificadoFirebase({ email: 'a@b.com', email_verified: true }), 'a@b.com');
     assert.equal(ctrl.correoVerificadoFirebase({ email: 'a@b.com', email_verified: false }), null);

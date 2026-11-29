@@ -205,9 +205,16 @@ async function resolverUsuarioDesdeFirebase(decoded) {
 
   const proveedor = proveedorFirebase(decoded);
   if (!PROVEEDORES_PERMITIDOS.includes(proveedor)) {
-    const error = new Error('Solo se permite iniciar sesión con Google o GitHub');
+    const error = new Error('Proveedor de autenticación no permitido');
     error.status = 403;
     error.codigo = 'PROVEEDOR_NO_PERMITIDO';
+    throw error;
+  }
+  // Incluso si el UID ya está vinculado, un correo/password sin verificar no inicia sesión.
+  if (proveedor === 'password' && !correoVerificadoFirebase(decoded)) {
+    const error = new Error('Verifica tu correo electrónico antes de ingresar');
+    error.status = 403;
+    error.codigo = 'CORREO_NO_VERIFICADO';
     throw error;
   }
 
@@ -354,8 +361,14 @@ async function vincularFirebase(req, res) {
     const proveedor = proveedorFirebase(decoded);
     if (!PROVEEDORES_PERMITIDOS.includes(proveedor)) {
       return res.status(403).json({
-        error: 'Solo se permite vincular Google o GitHub',
+        error: 'Proveedor de autenticación no permitido',
         codigo: 'PROVEEDOR_NO_PERMITIDO'
+      });
+    }
+    if (proveedor === 'password' && !correoVerificadoFirebase(decoded)) {
+      return res.status(403).json({
+        error: 'Verifica tu correo electrónico antes de vincular la cuenta',
+        codigo: 'CORREO_NO_VERIFICADO'
       });
     }
 

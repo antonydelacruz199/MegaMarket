@@ -103,5 +103,5 @@ module.exports = {
   clasificarErrorFirebase,
   rutaCredenciales,
   obtenerProjectId,
-  PROVEEDORES_PERMITIDOS: Object.freeze(['google.com', 'github.com'])
+  PROVEEDORES_PERMITIDOS: Object.freeze(['google.com', 'github.com', 'password'])
 };

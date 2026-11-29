@@ -231,3 +231,24 @@ CREATE TABLE public.usuarios_firebase (
         FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id) ON DELETE RESTRICT
 );
 ```
+
+## Correo electrónico y contraseña (cliente)
+
+Firebase Console → Authentication → Sign-in method → habilitar **Email/Password** (sin activar Email link si no se utiliza).
+
+- Android crea el usuario con `createUserWithEmailAndPassword`, registra el nombre en el perfil Firebase y solicita `sendEmailVerification()`.
+- **No** se llama a Neon ni se emite JWT MegaMarket durante el registro sin verificar.
+- Se verifica el correo mediante `FirebaseUser.reload()` y se fuerza `getIdToken(true)` antes de llamar a la API.
+- `POST /api/auth/firebase` acepta `sign_in_provider=password` **solo con** `email_verified=true`, incluso para UID vinculados previamente.
+- La API usa el mismo registro transaccional y las mismas reglas de conflictos, y siempre asigna rol `CLIENTE`.
+- Recuperación: `FirebaseAuth.sendPasswordResetEmail`; ninguna contraseña queda almacenada en Neon.
+- Google y GitHub mantienen el flujo actual sin modificaciones.
+
+### Pruebas manuales recomendadas
+
+1. Alta con correo nuevo: llega email, antes de verificar no existe `usuarios_firebase` en Neon.
+2. Intentar ingreso con correo sin verificar: denegado; `CORREO_NO_VERIFICADO` en backend.
+3. Verificar email, volver y pulsar «Comprobar verificación»: acceso y único cliente creado en Neon.
+4. Cerrar sesión y volver a ingresar con correo/password.
+5. Probar recuperación de contraseña, correos ya utilizados y reenvío de enlace.
+6. Regresión: Google, GitHub, credenciales tradicionales y rol administrador/picker/repartidor.

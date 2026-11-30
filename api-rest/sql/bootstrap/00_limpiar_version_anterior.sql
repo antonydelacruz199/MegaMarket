@@ -1,0 +1,3 @@
+-- PLANTILLA DE ESTRUCTURA. NO EJECUTAR EN NEON.
+-- Operaciones destructivas prohibidas en la base de datos productiva.
+-- Reservado para limpieza de una base de PRUEBAS explícitamente seleccionada.

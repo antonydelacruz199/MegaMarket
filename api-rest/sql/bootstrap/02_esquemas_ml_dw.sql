@@ -1,0 +1,3 @@
+-- PLANTILLA DE ESTRUCTURA. NO EJECUTAR EN NEON.
+-- Reservado para definiciones de esquemas/vistas dw y recursos ml.
+-- No se crean esquemas, vistas ni tablas en esta fase.

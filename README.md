@@ -1,24 +1,33 @@
-# MegaMarket · Administrador Android
+# MegaMarket · API REST
 
-Este repositorio contiene la aplicación Android de administración y, **temporalmente**, el backend Node.js necesario para que el servicio de Render continúe desplegándose.
+Este repositorio mantiene exclusivamente el backend de MegaMarket para el servicio **megamarket-api** en Render.
 
-## Componentes actuales en `main`
+## Estructura
 
-- `app/`: aplicación del administrador.
-- `modelo/`: modelos y utilidades Android compartidos.
-- `api-rest/`: copia operativa del backend que Render todavía construye desde este repositorio (`rootDir: api-rest/`).
-- `gradle/`, `build.gradle.kts`, `settings.gradle.kts`, `gradlew`, `gradlew.bat`: compilación Android.
-
-El módulo Android `settings.gradle.kts` incluye únicamente `:app` y `:modelo`.
-
-## Compilar Android
-
-```powershell
-.\gradlew.bat :app:assembleDebug
-.\gradlew.bat :app:testDebugUnitTest
+```text
+MegaMarket/
+├── api-rest/
+│   ├── src/
+│   ├── sql/
+│   ├── test/
+│   ├── docs/
+│   ├── scripts/
+│   ├── package.json
+│   └── package-lock.json
+└── README.md
 ```
 
-## Ejecutar API localmente
+## Despliegue en Render
+
+- Repositorio: `antonydelacruz199/MegaMarket`
+- Rama: `main`
+- Root Directory: `api-rest/`
+- Build Command: `npm ci`
+- Start Command: `npm start`
+
+**Mantener `api-rest/` dentro de la raíz del repositorio mientras Render use `api-rest/` como Root Directory.**
+
+## Ejecución local
 
 ```powershell
 cd api-rest
@@ -27,17 +36,12 @@ npm test
 npm start
 ```
 
-## Render: importante
+Configurar las variables de entorno siguiendo `api-rest/.env.example`. No versionar credenciales.
 
-El servicio `megamarket-api` está configurado con:
+## Repositorios Android
 
-- Repository: `antonydelacruz199/MegaMarket`
-- Branch: `main`
-- Root Directory: `api-rest/`
-- Build: `npm ci`
-- Start: `npm start`
+- Administrador: se separará de este repositorio.
+- Cliente: https://github.com/antonydelacruz199/app_cliente
+- Picker y repartidor: https://github.com/antonydelacruz199/app_picker_delivery
 
-**No quitar `api-rest/` de `main` antes de cambiar el repositorio o la rama de Render.**
-El destino independiente previsto para la API es https://github.com/antonydelacruz199/api_rest_supermarket.
-
-La aplicación cliente y la app picker/delivery se mantienen fuera de esta rama. El proyecto completo previo a la separación sigue disponible en `respaldo/megamarket-completo`.
+El estado previo a esta separación permanece en la historia de Git y en la rama `respaldo/megamarket-completo`.

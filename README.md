@@ -1,31 +1,43 @@
-# MegaMarket · Aplicación Administrador
+# MegaMarket · Administrador Android
 
-Repositorio de la aplicación Android para administración de MegaMarket.
+Este repositorio contiene la aplicación Android de administración y, **temporalmente**, el backend Node.js necesario para que el servicio de Render continúe desplegándose.
 
-## Módulos Gradle
+## Componentes actuales en `main`
 
-- `app/`: aplicación del administrador (Kotlin + Jetpack Compose).
-- `modelo/`: modelos y utilidades Android compartidas que requiere `app/`.
+- `app/`: aplicación del administrador.
+- `modelo/`: modelos y utilidades Android compartidos.
+- `api-rest/`: copia operativa del backend que Render todavía construye desde este repositorio (`rootDir: api-rest/`).
+- `gradle/`, `build.gradle.kts`, `settings.gradle.kts`, `gradlew`, `gradlew.bat`: compilación Android.
 
-## Construcción
+El módulo Android `settings.gradle.kts` incluye únicamente `:app` y `:modelo`.
 
-Requiere Android SDK y el entorno JDK compatible con las versiones de Gradle del proyecto. Configurar `local.properties` localmente, sin subir secretos.
+## Compilar Android
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-## Organización del proyecto original
+## Ejecutar API localmente
 
-El repositorio completo anterior a la separación se conserva en la rama [`respaldo/megamarket-completo`](https://github.com/antonydelacruz199/MegaMarket/tree/respaldo/megamarket-completo).
+```powershell
+cd api-rest
+npm ci
+npm test
+npm start
+```
 
-La API REST debe mantenerse en su repositorio independiente; mientras se ajusta Render, la rama [`deploy/api-rest-legacy`](https://github.com/antonydelacruz199/MegaMarket/tree/deploy/api-rest-legacy) conserva la estructura previa con `api-rest/`.
+## Render: importante
 
-Repositorios de destino:
+El servicio `megamarket-api` está configurado con:
 
-- Cliente: https://github.com/antonydelacruz199/app_cliente
-- Picker y repartidor: https://github.com/antonydelacruz199/app_picker_delivery
-- API REST: https://github.com/antonydelacruz199/api_rest_supermarket
+- Repository: `antonydelacruz199/MegaMarket`
+- Branch: `main`
+- Root Directory: `api-rest/`
+- Build: `npm ci`
+- Start: `npm start`
 
-La rama `main` conserva únicamente la app Android administrador y sus dependencias de compilación.
+**No quitar `api-rest/` de `main` antes de cambiar el repositorio o la rama de Render.**
+El destino independiente previsto para la API es https://github.com/antonydelacruz199/api_rest_supermarket.
+
+La aplicación cliente y la app picker/delivery se mantienen fuera de esta rama. El proyecto completo previo a la separación sigue disponible en `respaldo/megamarket-completo`.
